@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Custom encounter name labels now persist across addon and game reloads
+
 ### Added
 - Initial Nexus port of the BlishHUD Clears Tracker module
 - Raids, Strikes, Fractals, and Dungeons overlay panels

@@ -100,9 +100,32 @@ uint32_t LabelTextColor(const GridGroup& group,
     return settings.colorText.ToImU32(1.0f);
 }
 
-std::string GroupLabelText(const GridGroup& group, GroupLabelDisplay /*mode*/) {
-    if (!group.abbreviation.empty()) return group.abbreviation;
+std::string StoredLabel(const GridDrawContext& context, const std::string& id,
+                        const std::string& fallback) {
+    if (context.isFractalsPanel && context.fractalPersist) {
+        return context.fractalPersist->GetEncounterLabel(id, fallback);
+    }
+    if (context.isStrikePanel && context.strikeVisibility) {
+        const auto strike = context.strikeVisibility->GetEncounterLabel(id, {});
+        if (!strike.empty()) return strike;
+    }
+    if (context.raidVisibility) {
+        const auto raid = context.raidVisibility->GetEncounterLabel(id, {});
+        if (!raid.empty()) return raid;
+    }
+    return fallback;
+}
+
+std::string GroupLabelText(const GridGroup& group, const GridDrawContext& context) {
+    const std::string label = StoredLabel(context, group.id, group.abbreviation);
+    if (!label.empty()) return label;
     return group.name;
+}
+
+std::string CellLabelText(const EncounterCell& cell, const GridDrawContext& context) {
+    const std::string label = StoredLabel(context, cell.id, cell.abbreviation);
+    if (!label.empty()) return label;
+    return cell.name;
 }
 
 void DrawCellBackground(ImDrawList* draw,
@@ -156,7 +179,8 @@ void DrawEncounterCellAt(const ImVec2& p0,
                        settings.organicGridBoxBackgrounds, styleSeed, appearance.gridOpacity);
 
     const ImVec2 p1(p0.x + width, p0.y + cellHeight);
-    const char* label = cell.abbreviation.empty() ? cell.name.c_str() : cell.abbreviation.c_str();
+    const std::string labelText = CellLabelText(cell, context);
+    const char* label = labelText.c_str();
     const ImVec2 textSize = MeasureText(label, font, fontSize);
     const ImVec2 textPos(p0.x + (width - textSize.x) * 0.5f,
                          p0.y + (cellHeight - textSize.y) * 0.5f);
@@ -174,10 +198,7 @@ void DrawEncounterCellAt(const ImVec2& p0,
             const auto map = context.fractalMapData->GetFractalByName(cell.id);
             if (map.IsValid() && !map.scales.empty() &&
                 ImGui::IsMouseHoveringRect(p0, p1)) {
-                const std::string abbrev =
-                    context.fractalPersist
-                        ? context.fractalPersist->GetEncounterLabel(cell.id, cell.abbreviation)
-                        : cell.abbreviation;
+                const std::string abbrev = CellLabelText(cell, context);
                 FractalCmTooltip::ShowIfHovered(p0, p1, map, abbrev, map.scales.back(),
                                                 *context.fractalMapData,
                                                 *context.instabilitiesData);
@@ -194,8 +215,9 @@ void DrawEncounterCellAt(const ImVec2& p0,
                 tooltipData = EncounterTooltip::BuildFromRaid(*context.raidData, cell.id);
             }
             if (tooltipData) {
-                if (!cell.abbreviation.empty()) {
-                    tooltipData->abbreviation = cell.abbreviation;
+                const std::string abbrev = CellLabelText(cell, context);
+                if (!abbrev.empty()) {
+                    tooltipData->abbreviation = abbrev;
                 }
                 EncounterTooltip::ShowIfHovered(p0, p1, *tooltipData, *context.raidData,
                                                 context.mentorProgress, settings.showMentorProgress);
@@ -251,7 +273,7 @@ void DrawGroupAt(const ImVec2& contentOrigin,
                  uint32_t textColor,
                  const GridDrawContext& context,
                  bool useDungeonFrequenter) {
-    const std::string groupLabel = GroupLabelText(group, appearance.groupLabelDisplay);
+    const std::string groupLabel = GroupLabelText(group, context);
 
     for (const auto& cell : placement.cells) {
         const ImVec2 p0(contentOrigin.x + placement.origin.x + cell.position.x,

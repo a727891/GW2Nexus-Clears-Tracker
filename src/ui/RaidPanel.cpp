@@ -34,7 +34,8 @@ void Render(AppState& state) {
 
     ImFont* font = UiFontService::GetGridFont(state.nexusLink);
     GridDrawContext context{.raidData = &state.raidData,
-                            .mentorProgress = &state.mentorProgress};
+                            .mentorProgress = &state.mentorProgress,
+                            .raidVisibility = &state.raidVisibility};
     GridRenderer::DrawGroups(visibleGroups, state.settings, appearance,
                              state.settings.raidEnableTooltips, true, true, font, context);
     const uint32_t screenW = state.nexusLink ? state.nexusLink->Width : 0;

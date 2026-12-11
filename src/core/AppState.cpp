@@ -19,6 +19,7 @@
 #include "ui/UiFontService.h"
 
 #include <filesystem>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <thread>
 
@@ -51,18 +52,29 @@ bool ApplyClearsTrackerManifest(const std::string& addonDir,
     return true;
 }
 
-void LoadPersistenceFromCache(AppState& state) {
-    const auto strikePersistPath =
-        (std::filesystem::path(state.addonDir) / "clearsTracker" / "strike_clears.json").string();
-    const auto fractalPersistPath =
-        (std::filesystem::path(state.addonDir) / "clearsTracker" / "fractal_clears.json").string();
+std::string StrikePersistPath(const std::string& addonDir) {
+    return (std::filesystem::path(addonDir) / "clearsTracker" / "strike_clears.json").string();
+}
 
+std::string FractalPersistPath(const std::string& addonDir) {
+    return (std::filesystem::path(addonDir) / "clearsTracker" / "fractal_clears.json").string();
+}
+
+void LoadFractalPersistence(AppState& state, const FractalMapData& fractalData) {
+    state.fractalPersist.Load(FractalPersistPath(state.addonDir), fractalData);
+    state.fractalPersist.EnsureChallengeMoteDefaults(fractalData);
+}
+
+void LoadPersistenceFromCache(AppState& state) {
     if (state.staticDataReady) {
-        state.strikePersist.Load(strikePersistPath, state.strikeData);
+        state.strikePersist.Load(StrikePersistPath(state.addonDir), state.strikeData);
     }
     if (state.fractalDataReady) {
-        state.fractalPersist.Load(fractalPersistPath, state.fractalMapData);
-        state.fractalPersist.EnsureChallengeMoteDefaults(state.fractalMapData);
+        {
+            std::lock_guard lock(state.dataMutex);
+            LoadFractalPersistence(state, state.fractalMapData);
+            state.RebuildFractalGroups();
+        }
         state.fractalMapWatcher.DispatchCurrentFractalClears();
     }
 }
@@ -127,6 +139,8 @@ void AppState::Initialize(AddonAPI_t* apiPtr) {
 
     raidVisibility.Load((std::filesystem::path(addonDir) / "raid_settings.json").string());
     strikeVisibility.Load((std::filesystem::path(addonDir) / "strike_settings.json").string());
+    // Load fractal labels before any map-watcher save can rewrite fractal_clears.json.
+    fractalPersist.Load(FractalPersistPath(addonDir), fractalMapData);
 
     rc::UiFontService::Initialize(api, nexusLink);
     rc::GridMaskService::Initialize(api, addonDir);
@@ -134,11 +148,6 @@ void AppState::Initialize(AddonAPI_t* apiPtr) {
 
     apiPoll.SetIntervalMinutes(settings.pollIntervalMinutes);
     apiPoll.SetCallback([this]() { RequestApiRefresh(); });
-
-    const auto strikePersistPath =
-        (std::filesystem::path(addonDir) / "clearsTracker" / "strike_clears.json").string();
-    const auto fractalPersistPath =
-        (std::filesystem::path(addonDir) / "clearsTracker" / "fractal_clears.json").string();
 
     mapWatcher.Initialize(&strikeData, &strikePersist, &resets, [this]() { return accountName; });
     mapWatcher.SetClearsCallback([this](const std::vector<std::string>& cleared) {
@@ -156,9 +165,7 @@ void AppState::Initialize(AddonAPI_t* apiPtr) {
         fractalClearsSet.clear();
         for (const auto& id : cleared) fractalClearsSet.insert(id);
         ApplyFractalClears();
-        const auto fractalPersistPath =
-            (std::filesystem::path(addonDir) / "clearsTracker" / "fractal_clears.json").string();
-        fractalPersist.Save(fractalPersistPath);
+        fractalPersist.Save(FractalPersistPath(addonDir));
     });
 
     RebuildDungeonGroups();
@@ -192,12 +199,8 @@ void AppState::Shutdown() {
     strikeVisibility.Save((std::filesystem::path(addonDir) / "strike_settings.json").string());
     accountRegistry.Save(ApiAccountsPath());
     mentorProgress.SaveCache();
-    const auto strikePersistPath =
-        (std::filesystem::path(addonDir) / "clearsTracker" / "strike_clears.json").string();
-    const auto fractalPersistPath =
-        (std::filesystem::path(addonDir) / "clearsTracker" / "fractal_clears.json").string();
-    strikePersist.Save(strikePersistPath);
-    fractalPersist.Save(fractalPersistPath);
+    strikePersist.Save(StrikePersistPath(addonDir));
+    fractalPersist.Save(FractalPersistPath(addonDir));
     api = nullptr;
 }
 
@@ -300,6 +303,7 @@ bool AppState::ReloadStaticDataFromCache(bool loadUiAssets) {
         if (hasFractalMap) {
             fractalMapData = std::move(newFractalMapData);
             fractalDataReady = true;
+            LoadFractalPersistence(*this, fractalMapData);
             RebuildFractalGroups();
         } else {
             fractalDataReady = false;
@@ -314,10 +318,6 @@ bool AppState::ReloadStaticDataFromCache(bool loadUiAssets) {
     }
 
     if (hasFractalMap && !hadFractalData) {
-        const auto fractalPersistPath =
-            (std::filesystem::path(addonDir) / "clearsTracker" / "fractal_clears.json").string();
-        fractalPersist.Load(fractalPersistPath, fractalMapData);
-        fractalPersist.EnsureChallengeMoteDefaults(fractalMapData);
         fractalMapWatcher.DispatchCurrentFractalClears();
     }
 
@@ -609,9 +609,7 @@ void AppState::OnApiPoll() {
     }
 
     StrikeClearsService::RefreshFromApi(strikeData, accountName, gw2Api, strikePersist);
-    const auto strikePersistPath =
-        (std::filesystem::path(addonDir) / "clearsTracker" / "strike_clears.json").string();
-    strikePersist.Save(strikePersistPath);
+    strikePersist.Save(StrikePersistPath(addonDir));
     mapWatcher.DispatchCurrentStrikeClears();
 
     if (dailyBountyData.enabled) {

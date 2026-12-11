@@ -58,11 +58,15 @@ void FractalPersistance::Load(const std::string& path, const FractalMapData& fra
     }
 
     nlohmann::json j;
-    in >> j;
+    try {
+        in >> j;
+    } catch (...) {
+        return;
+    }
     version = j.value("version", version);
     accountClears.clear();
-    encounterLabels.clear();
-    challengeMoteVisible.clear();
+    // Merge labels instead of replacing so a later load of a file written before
+    // labels were restored cannot wipe in-memory customizations.
     if (j.contains("encounterLabels") && j["encounterLabels"].is_object()) {
         for (const auto& [id, label] : j["encounterLabels"].items()) {
             if (label.is_string()) {
@@ -118,7 +122,9 @@ void FractalPersistance::Save(const std::string& path) const {
         std::filesystem::create_directories(p.parent_path());
     }
     std::ofstream out(path);
-    out << j.dump(2);
+    if (!out.is_open()) return;
+    out << j.dump(2) << '\n';
+    out.flush();
 }
 
 void FractalPersistance::SaveClear(const std::string& account, const std::string& apiLabel) {

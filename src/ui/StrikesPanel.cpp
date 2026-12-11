@@ -52,6 +52,8 @@ void Render(AppState& state) {
     GridDrawContext context{.raidData = &state.raidData,
                             .strikeData = &state.strikeData,
                             .mentorProgress = &state.mentorProgress,
+                            .raidVisibility = &state.raidVisibility,
+                            .strikeVisibility = &state.strikeVisibility,
                             .isStrikePanel = true};
     GridRenderer::DrawGroups(visibleStrikeGroups, state.settings, strikeAppearance,
                              state.settings.strikesEnableTooltips, true, true, font, context);

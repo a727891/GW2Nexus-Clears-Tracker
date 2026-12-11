@@ -4,6 +4,7 @@
 #include "ui/OptionsUiKit.h"
 
 #include <cstring>
+#include <filesystem>
 #include <imgui.h>
 #include <mutex>
 #include <string>
@@ -17,17 +18,18 @@ constexpr int kLabelBufferSize = 48;
 enum class LabelStore { Raid, Strike, Fractal };
 
 void SaveRaidSettings(AppState& state) {
-    const auto path = state.addonDir + "/raid_settings.json";
+    const auto path = (std::filesystem::path(state.addonDir) / "raid_settings.json").string();
     state.raidVisibility.Save(path);
 }
 
 void SaveStrikeSettings(AppState& state) {
-    const auto path = state.addonDir + "/strike_settings.json";
+    const auto path = (std::filesystem::path(state.addonDir) / "strike_settings.json").string();
     state.strikeVisibility.Save(path);
 }
 
 void SaveFractalSettings(AppState& state) {
-    const auto path = state.addonDir + "/clearsTracker/fractal_clears.json";
+    const auto path =
+        (std::filesystem::path(state.addonDir) / "clearsTracker" / "fractal_clears.json").string();
     state.fractalPersist.Save(path);
 }
 
@@ -86,6 +88,9 @@ bool RenderLabelRow(AppState& state,
     bool changed = false;
     ImGui::SetNextItemWidth(LabelInputWidth());
     if (ImGui::InputText("##label", buffer, sizeof(buffer))) {
+        changed = true;
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
         changed = true;
     }
 

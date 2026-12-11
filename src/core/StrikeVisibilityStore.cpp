@@ -1,6 +1,7 @@
 #include "core/StrikeVisibilityStore.h"
 #include "core/StorageKeyUtil.h"
 
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <vector>
@@ -100,7 +101,11 @@ void StrikeVisibilityStore::Load(const std::string& path) {
     if (!in.is_open()) return;
 
     nlohmann::json j;
-    in >> j;
+    try {
+        in >> j;
+    } catch (...) {
+        return;
+    }
     version = j.value("version", kCurrentVersion);
     priorityVisible = j.value("priority", true);
     tomorrowBountiesVisible = j.value("tomorrow_bounties", false);
@@ -118,8 +123,14 @@ void StrikeVisibilityStore::Save(const std::string& path) const {
                         {"missions", BoolMapToJson(missions)},
                         {"encounterLabels", StringMapToJson(encounterLabels)}};
 
+    const std::filesystem::path p(path);
+    if (p.has_parent_path()) {
+        std::filesystem::create_directories(p.parent_path());
+    }
     std::ofstream out(path);
-    out << j.dump(2);
+    if (!out.is_open()) return;
+    out << j.dump(2) << '\n';
+    out.flush();
 }
 
 void StrikeVisibilityStore::InitializeFromData(const StrikeData& data) {

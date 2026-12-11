@@ -1,6 +1,7 @@
 #include "core/RaidVisibilityStore.h"
 #include "core/StorageKeyUtil.h"
 
+#include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <vector>
@@ -100,7 +101,11 @@ void RaidVisibilityStore::Load(const std::string& path) {
     if (!in.is_open()) return;
 
     nlohmann::json j;
-    in >> j;
+    try {
+        in >> j;
+    } catch (...) {
+        return;
+    }
     version = j.value("version", kCurrentVersion);
     LoadBoolMap(j, "expansions", expansions);
     LoadBoolMap(j, "wings", wings);
@@ -116,8 +121,14 @@ void RaidVisibilityStore::Save(const std::string& path) const {
                         {"encounters", BoolMapToJson(encounters)},
                         {"encounterLabels", StringMapToJson(encounterLabels)}};
 
+    const std::filesystem::path p(path);
+    if (p.has_parent_path()) {
+        std::filesystem::create_directories(p.parent_path());
+    }
     std::ofstream out(path);
-    out << j.dump(2);
+    if (!out.is_open()) return;
+    out << j.dump(2) << '\n';
+    out.flush();
 }
 
 void RaidVisibilityStore::InitializeFromData(const RaidData& data) {

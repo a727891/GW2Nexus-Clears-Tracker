@@ -1,6 +1,8 @@
 #pragma once
 
+#include "core/RaidVisibilityStore.h"
 #include "core/SettingsStore.h"
+#include "core/StrikeVisibilityStore.h"
 #include "core/Types.h"
 #include "data/FractalMapData.h"
 #include "data/InstabilitiesData.h"
@@ -23,6 +25,8 @@ struct GridDrawContext {
     const FractalMapData* fractalMapData = nullptr;
     const InstabilitiesData* instabilitiesData = nullptr;
     const FractalPersistance* fractalPersist = nullptr;
+    const RaidVisibilityStore* raidVisibility = nullptr;
+    const StrikeVisibilityStore* strikeVisibility = nullptr;
     bool isStrikePanel = false;
     bool isFractalsPanel = false;
 };

@@ -13,12 +13,12 @@ namespace EncounterSelectionPanel {
 namespace {
 
 void SaveRaidVisibility(AppState& state) {
-    const auto path = state.addonDir + "/raid_settings.json";
+    const auto path = (std::filesystem::path(state.addonDir) / "raid_settings.json").string();
     state.raidVisibility.Save(path);
 }
 
 void SaveStrikeVisibility(AppState& state) {
-    const auto path = state.addonDir + "/strike_settings.json";
+    const auto path = (std::filesystem::path(state.addonDir) / "strike_settings.json").string();
     state.strikeVisibility.Save(path);
 }
 
